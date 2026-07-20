@@ -153,6 +153,9 @@ func (b *Bot) handleEdit(msg *tgbotapi.Message) {
 		return
 	}
 	title, dueAt := parseTitleAndTime(parts[1])
+	if !inputHasTime(parts[1]) {
+		dueAt = "" // title-only edit, preserve existing due_at
+	}
 	if err := editTask(b.db, id, msg.Chat.ID, title, dueAt); err != nil {
 		b.sendText(msg.Chat.ID, fmt.Sprintf("Error: %v", err))
 		return
@@ -260,6 +263,15 @@ func parseTitleAndTime(input string) (string, string) {
 	}
 
 	return input, parseTime("now")
+}
+
+// inputHasTime checks if the input contains a time expression
+// (e.g., "in 2h", "tomorrow", "now") rather than a bare title.
+func inputHasTime(input string) bool {
+	lower := strings.ToLower(input)
+	return strings.Contains(lower, " in ") ||
+		strings.HasSuffix(lower, " tomorrow") ||
+		strings.HasSuffix(lower, " now")
 }
 
 func parseID(s string) (int64, error) {
