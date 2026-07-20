@@ -71,13 +71,9 @@ func (rm *ReminderManager) runTick() {
 func (rm *ReminderManager) sendOrUpdateReminder(t Task) {
 	rm.mu.Lock()
 	existing, ok := rm.active[t.ID]
-	if !ok {
-		// Already stopped (e.g., user marked done between ticks)
-		rm.mu.Unlock()
-		return
+	if ok {
+		rm.bot.deleteMessage(existing.ChatID, existing.MessageID)
 	}
-
-	rm.bot.deleteMessage(existing.ChatID, existing.MessageID)
 
 	msgID, err := rm.bot.sendReminder(t.ChatID, t.ID, t.Title, t.DueAt)
 	if err != nil {
