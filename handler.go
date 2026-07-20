@@ -186,7 +186,7 @@ func (b *Bot) handleCallback(query *tgbotapi.CallbackQuery) {
 
 	case "delay":
 		until := time.Now().UTC().Add(5 * time.Minute).Format("2006-01-02 15:04:05")
-		if err := delayTask(b.db, taskID, until); err != nil {
+		if err := delayTask(b.db, taskID, query.Message.Chat.ID, until); err != nil {
 			b.answerCallback(query.ID, "Error")
 			return
 		}
@@ -271,7 +271,10 @@ func inputHasTime(input string) bool {
 	lower := strings.ToLower(input)
 	return strings.Contains(lower, " in ") ||
 		strings.HasSuffix(lower, " tomorrow") ||
-		strings.HasSuffix(lower, " now")
+		strings.HasSuffix(lower, " now") ||
+		strings.HasPrefix(lower, "in ") ||
+		strings.HasPrefix(lower, "tomorrow") ||
+		input == "now"
 }
 
 func parseID(s string) (int64, error) {

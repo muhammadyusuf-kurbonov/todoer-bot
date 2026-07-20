@@ -130,10 +130,10 @@ func getOverdueTasks(db *sql.DB) ([]Task, error) {
 	return tasks, rows.Err()
 }
 
-func delayTask(db *sql.DB, id int64, until string) error {
+func delayTask(db *sql.DB, id, chatID int64, until string) error {
 	_, err := db.Exec(
-		"UPDATE tasks SET status='delayed', delay_until=? WHERE id=?",
-		until, id,
+		"UPDATE tasks SET status='delayed', delay_until=? WHERE id=? AND chat_id=?",
+		until, id, chatID,
 	)
 	return err
 }

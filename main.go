@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
@@ -31,14 +32,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to init db: %v", err)
 	}
-	defer db.Close()
+
 
 	bot := NewBot(api, db)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	go bot.rm.Start(ctx)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		bot.rm.Start(ctx)
+	}()
 
 	u := tgbotapi.NewUpdate(0)
 	u.Timeout = 60
@@ -48,9 +54,15 @@ func main() {
 		select {
 		case <-ctx.Done():
 			log.Println("shutting down...")
+			wg.Wait()
+			db.Close()
 			return
 		case update, ok := <-updates:
 			if !ok {
+				log.Println("updates channel closed, shutting down...")
+				stop()
+				wg.Wait()
+				db.Close()
 				return
 			}
 			bot.HandleUpdate(update)

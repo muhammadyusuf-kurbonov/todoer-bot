@@ -69,26 +69,29 @@ func (rm *ReminderManager) runTick() {
 }
 
 func (rm *ReminderManager) sendOrUpdateReminder(t Task) {
-	rm.mu.RLock()
+	rm.mu.Lock()
 	existing, ok := rm.active[t.ID]
-	rm.mu.RUnlock()
-
-	if ok {
-		// Delete old message, send new one (triggers notification)
-		rm.bot.deleteMessage(existing.ChatID, existing.MessageID)
+	if !ok {
+		// Already stopped (e.g., user marked done between ticks)
+		rm.mu.Unlock()
+		return
 	}
+
+	rm.bot.deleteMessage(existing.ChatID, existing.MessageID)
 
 	msgID, err := rm.bot.sendReminder(t.ChatID, t.ID, t.Title, t.DueAt)
 	if err != nil {
 		log.Printf("send reminder error for task %d: %v", t.ID, err)
+		rm.mu.Unlock()
 		return
 	}
 
-	rm.mu.Lock()
 	rm.active[t.ID] = activeReminder{ChatID: t.ChatID, MessageID: msgID}
 	rm.mu.Unlock()
 }
 
 func dbUpdateStatusToPending(db *sql.DB, id int64) {
-	_, _ = db.Exec("UPDATE tasks SET status='pending', delay_until=NULL WHERE id=?", id)
+	if _, err := db.Exec("UPDATE tasks SET status='pending', delay_until=NULL WHERE id=?", id); err != nil {
+		log.Printf("failed to update task %d to pending: %v", id, err)
+	}
 }
