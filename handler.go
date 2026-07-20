@@ -51,6 +51,8 @@ func (b *Bot) handleMessage(msg *tgbotapi.Message) {
 		b.handleDelete(msg)
 	case "edit":
 		b.handleEdit(msg)
+	case "delay":
+		b.handleDelay(msg)
 	}
 }
 
@@ -61,7 +63,8 @@ func (b *Bot) handleStart(msg *tgbotapi.Message) {
 		"/list — show pending tasks\n" +
 		"/done 3 — mark task 3 complete\n" +
 		"/delete 3 — delete task 3\n" +
-		"/edit 3 New title — edit task 3"
+		"/edit 3 New title — edit task 3\n" +
+		"/delay 3 2h — delay task 3 for a custom duration (5m, 1h, 2h30m, 72h)"
 	b.sendText(msg.Chat.ID, text)
 }
 
@@ -138,6 +141,32 @@ func (b *Bot) handleDelete(msg *tgbotapi.Message) {
 	}
 	b.rm.StopReminder(id)
 	b.sendText(msg.Chat.ID, fmt.Sprintf("Task #%d deleted.", id))
+}
+
+func (b *Bot) handleDelay(msg *tgbotapi.Message) {
+	args := strings.TrimSpace(msg.CommandArguments())
+	parts := strings.SplitN(args, " ", 2)
+	if len(parts) < 2 {
+		b.sendText(msg.Chat.ID, "Usage: /delay 3 2h — delay task 3 for 2 hours")
+		return
+	}
+	id, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		b.sendText(msg.Chat.ID, "Usage: /delay 3 2h")
+		return
+	}
+	dur, err := time.ParseDuration(parts[1])
+	if err != nil {
+		b.sendText(msg.Chat.ID, "Invalid duration. Examples: 5m, 1h, 2h30m, 72h (for 3 days)")
+		return
+	}
+	until := time.Now().UTC().Add(dur).Format("2006-01-02 15:04:05")
+	if err := delayTask(b.db, id, msg.Chat.ID, until); err != nil {
+		b.sendText(msg.Chat.ID, fmt.Sprintf("Error: %v", err))
+		return
+	}
+	b.rm.StopReminder(id)
+	b.sendText(msg.Chat.ID, fmt.Sprintf("Task #%d delayed for %s.", id, dur))
 }
 
 func (b *Bot) handleEdit(msg *tgbotapi.Message) {
