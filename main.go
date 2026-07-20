@@ -42,17 +42,17 @@ func main() {
 
 	u := tgbotapi.NewUpdate(0)
 	u.Timeout = 60
+	updates := api.GetUpdatesChan(u)
 
 	for {
 		select {
 		case <-ctx.Done():
 			log.Println("shutting down...")
 			return
-		default:
-		}
-
-		updates := api.GetUpdatesChan(u)
-		for update := range updates {
+		case update, ok := <-updates:
+			if !ok {
+				return
+			}
 			bot.HandleUpdate(update)
 		}
 	}
