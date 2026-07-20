@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -146,20 +147,40 @@ func (b *Bot) handleDelete(msg *tgbotapi.Message) {
 func (b *Bot) handleDelay(msg *tgbotapi.Message) {
 	args := strings.TrimSpace(msg.CommandArguments())
 	parts := strings.SplitN(args, " ", 2)
-	if len(parts) < 2 {
-		b.sendText(msg.Chat.ID, "Usage: /delay 3 2h — delay task 3 for 2 hours")
+
+	var id int64
+	var dur time.Duration
+
+	if len(parts) >= 2 {
+		// Explicit syntax: /delay <id> <duration>
+		var err error
+		id, err = strconv.ParseInt(parts[0], 10, 64)
+		if err != nil {
+			b.sendText(msg.Chat.ID, "Usage: /delay 3 2h")
+			return
+		}
+		dur, err = time.ParseDuration(parts[1])
+		if err != nil {
+			b.sendText(msg.Chat.ID, "Invalid duration. Examples: 5m, 1h, 2h30m, 72h (for 3 days)")
+			return
+		}
+	} else if len(parts) == 1 && msg.ReplyToMessage != nil {
+		// Reply-to syntax: /delay <duration> as a reply to a reminder
+		dur, _ = time.ParseDuration(parts[0])
+		if dur == 0 {
+			b.sendText(msg.Chat.ID, "Invalid duration. Examples: 5m, 1h, 2h30m, 72h (for 3 days)")
+			return
+		}
+		id = parseTaskIDFromText(msg.ReplyToMessage.Text)
+		if id == 0 {
+			b.sendText(msg.Chat.ID, "Could not find task. Use /delay <id> <duration> instead.")
+			return
+		}
+	} else {
+		b.sendText(msg.Chat.ID, "Usage: /delay 3 2h — delay task 3 for 2 hours\nOr reply to a reminder with /delay 2h")
 		return
 	}
-	id, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		b.sendText(msg.Chat.ID, "Usage: /delay 3 2h")
-		return
-	}
-	dur, err := time.ParseDuration(parts[1])
-	if err != nil {
-		b.sendText(msg.Chat.ID, "Invalid duration. Examples: 5m, 1h, 2h30m, 72h (for 3 days)")
-		return
-	}
+
 	until := time.Now().UTC().Add(dur).Format("2006-01-02 15:04:05")
 	if err := delayTask(b.db, id, msg.Chat.ID, until); err != nil {
 		b.sendText(msg.Chat.ID, fmt.Sprintf("Error: %v", err))
@@ -167,6 +188,17 @@ func (b *Bot) handleDelay(msg *tgbotapi.Message) {
 	}
 	b.rm.StopReminder(id)
 	b.sendText(msg.Chat.ID, fmt.Sprintf("Task #%d delayed for %s.", id, dur))
+}
+
+// parseTaskIDFromText extracts a task ID from text like "⏰ #3 Buy milk (due 5m ago)"
+func parseTaskIDFromText(text string) int64 {
+	re := regexp.MustCompile(`#(\d+)`)
+	m := re.FindStringSubmatch(text)
+	if m == nil {
+		return 0
+	}
+	id, _ := strconv.ParseInt(m[1], 10, 64)
+	return id
 }
 
 func (b *Bot) handleEdit(msg *tgbotapi.Message) {
@@ -235,7 +267,7 @@ func (b *Bot) sendText(chatID int64, text string) {
 }
 
 func (b *Bot) sendReminder(chatID int64, taskID int64, title, dueAt string) (int, error) {
-	text := fmt.Sprintf("⏰ %s (due %s)", title, overdueSince(dueAt))
+	text := fmt.Sprintf("⏰ #%d %s (due %s)", taskID, title, overdueSince(dueAt))
 	keyboard := tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
 			tgbotapi.NewInlineKeyboardButtonData("✓ Done", fmt.Sprintf("done:%d", taskID)),
