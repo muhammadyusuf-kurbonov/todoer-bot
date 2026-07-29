@@ -27,6 +27,7 @@ func initDB(path string) (*sql.DB, error) {
 		status      TEXT NOT NULL DEFAULT 'pending'
 					CHECK(status IN ('pending', 'delayed', 'done')),
 		delay_until TEXT,
+		delay_count INTEGER NOT NULL DEFAULT 0,
 		created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 	);
 	CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(status, due_at);`
@@ -54,7 +55,7 @@ func addTask(db *sql.DB, chatID int64, title, dueAt string) (int64, error) {
 
 func listTasks(db *sql.DB, chatID int64) ([]Task, error) {
 	rows, err := db.Query(
-		`SELECT id, chat_id, title, due_at, status, delay_until, created_at
+		`SELECT id, chat_id, title, due_at, status, delay_until, delay_count, created_at
 		 FROM tasks WHERE chat_id = ? AND status != 'done'
 		 ORDER BY due_at ASC`, chatID,
 	)
@@ -66,7 +67,7 @@ func listTasks(db *sql.DB, chatID int64) ([]Task, error) {
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.ChatID, &t.Title, &t.DueAt, &t.Status, &t.DelayUntil, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.ChatID, &t.Title, &t.DueAt, &t.Status, &t.DelayUntil, &t.DelayCount, &t.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan task: %w", err)
 		}
 		tasks = append(tasks, t)
@@ -109,7 +110,7 @@ func editTask(db *sql.DB, id, chatID int64, title, dueAt string) error {
 
 func getOverdueTasks(db *sql.DB) ([]Task, error) {
 	rows, err := db.Query(
-		`SELECT id, chat_id, title, due_at, status, delay_until, created_at
+		`SELECT id, chat_id, title, due_at, status, delay_until, delay_count, created_at
 		 FROM tasks WHERE
 		   (status = 'pending' AND due_at <= datetime('now')) OR
 		   (status = 'delayed'  AND delay_until <= datetime('now'))`,
@@ -122,7 +123,7 @@ func getOverdueTasks(db *sql.DB) ([]Task, error) {
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.ChatID, &t.Title, &t.DueAt, &t.Status, &t.DelayUntil, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.ChatID, &t.Title, &t.DueAt, &t.Status, &t.DelayUntil, &t.DelayCount, &t.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan overdue: %w", err)
 		}
 		tasks = append(tasks, t)
@@ -132,7 +133,7 @@ func getOverdueTasks(db *sql.DB) ([]Task, error) {
 
 func delayTask(db *sql.DB, id, chatID int64, until string) error {
 	_, err := db.Exec(
-		"UPDATE tasks SET status='delayed', delay_until=? WHERE id=? AND chat_id=?",
+		"UPDATE tasks SET delay_count = delay_count + 1, status='delayed', delay_until=? WHERE id=? AND chat_id=?",
 		until, id, chatID,
 	)
 	return err

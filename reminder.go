@@ -75,7 +75,7 @@ func (rm *ReminderManager) sendOrUpdateReminder(t Task) {
 		rm.bot.deleteMessage(existing.ChatID, existing.MessageID)
 	}
 
-	msgID, err := rm.bot.sendReminder(t.ChatID, t.ID, t.Title, t.DueAt)
+	msgID, err := rm.bot.sendReminder(t.ChatID, t.ID, t.Title, t.DueAt, t.DelayCount)
 	if err != nil {
 		log.Printf("send reminder error for task %d: %v", t.ID, err)
 		rm.mu.Unlock()
