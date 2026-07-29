@@ -111,7 +111,7 @@ func (b *Bot) handleList(msg *tgbotapi.Message) {
 		} else {
 			status = fmt.Sprintf(" ⏰ (%s)", formatFutureTime(t.DueAt))
 		}
-		sb.WriteString(fmt.Sprintf("%d. %s%s\n", i+1, t.Title, status))
+		sb.WriteString(fmt.Sprintf("%d. %s%s\n", t.ID, t.Title, status))
 	}
 
 	b.sendText(msg.Chat.ID, sb.String())
