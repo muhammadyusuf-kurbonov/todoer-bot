@@ -41,6 +41,9 @@ func initDB(path string) (*sql.DB, error) {
 	if migrationsDir == "" {
 		migrationsDir = "migrations"
 	}
+	if err := goose.SetDialect("sqlite3"); err != nil {
+		return nil, fmt.Errorf("set dialect: %w", err)
+	}
 	if err := goose.Up(db, migrationsDir); err != nil {
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
