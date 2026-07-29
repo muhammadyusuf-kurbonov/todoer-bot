@@ -259,7 +259,7 @@ func (b *Bot) handleCallback(query *tgbotapi.CallbackQuery) {
 	case "delay_prompt":
 		b.rm.StopReminder(taskID)
 		// Temporarily delay the task so the reminder loop stops re-sending
-		tempUntil := time.Now().UTC().Add(10 * time.Minute).Format("2006-01-02 15:04:05")
+		tempUntil := time.Now().UTC().Add(1 * time.Minute).Format("2006-01-02 15:04:05")
 		delayTask(b.db, taskID, query.Message.Chat.ID, tempUntil)
 
 		text := fmt.Sprintf("⏰ Task #%d — delay for how long?", taskID)
