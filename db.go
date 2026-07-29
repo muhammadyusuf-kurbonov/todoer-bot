@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/pressly/goose/v3"
@@ -36,7 +37,11 @@ func initDB(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("create schema: %w", err)
 	}
 
-	if err := goose.Up(db, "migrations"); err != nil {
+	migrationsDir := os.Getenv("TODOER_MIGRATIONS_DIR")
+	if migrationsDir == "" {
+		migrationsDir = "migrations"
+	}
+	if err := goose.Up(db, migrationsDir); err != nil {
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
 
