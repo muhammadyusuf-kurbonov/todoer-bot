@@ -36,6 +36,7 @@ func (b *Bot) HandleUpdate(update tgbotapi.Update) {
 
 func (b *Bot) handleMessage(msg *tgbotapi.Message) {
 	if !msg.IsCommand() {
+		b.handleDelayReply(msg)
 		return
 	}
 
@@ -225,8 +226,8 @@ func (b *Bot) handleEdit(msg *tgbotapi.Message) {
 }
 
 func (b *Bot) handleCallback(query *tgbotapi.CallbackQuery) {
-	parts := strings.SplitN(query.Data, ":", 2)
-	if len(parts) != 2 {
+	parts := strings.SplitN(query.Data, ":", 3)
+	if len(parts) < 2 {
 		return
 	}
 	action := parts[0]
@@ -254,7 +255,61 @@ func (b *Bot) handleCallback(query *tgbotapi.CallbackQuery) {
 		b.rm.StopReminder(taskID)
 		b.answerCallback(query.ID, "Snoozed 5 min")
 		b.deleteMessage(query.Message.Chat.ID, query.Message.MessageID)
+
+	case "delay_prompt":
+		b.rm.StopReminder(taskID)
+		text := fmt.Sprintf("⏰ Task #%d — delay for how long?", taskID)
+		keyboard := tgbotapi.NewInlineKeyboardMarkup(
+			tgbotapi.NewInlineKeyboardRow(
+				tgbotapi.NewInlineKeyboardButtonData("5 min", fmt.Sprintf("delay_preset:%d:5m", taskID)),
+				tgbotapi.NewInlineKeyboardButtonData("1 hour", fmt.Sprintf("delay_preset:%d:1h", taskID)),
+			),
+		)
+		edit := tgbotapi.NewEditMessageTextAndMarkup(query.Message.Chat.ID, query.Message.MessageID, text, keyboard)
+		if _, err := b.api.Request(edit); err != nil {
+			log.Printf("edit error: %v", err)
+		}
+		b.answerCallback(query.ID, "Pick a duration or reply with custom")
+
+	case "delay_preset":
+		if len(parts) < 3 {
+			return
+		}
+		dur, err := time.ParseDuration(parts[2])
+		if err != nil {
+			return
+		}
+		until := time.Now().UTC().Add(dur).Format("2006-01-02 15:04:05")
+		if err := delayTask(b.db, taskID, query.Message.Chat.ID, until); err != nil {
+			b.answerCallback(query.ID, "Error")
+			return
+		}
+		b.rm.StopReminder(taskID)
+		b.answerCallback(query.ID, fmt.Sprintf("Delayed %s", dur))
+		b.deleteMessage(query.Message.Chat.ID, query.Message.MessageID)
 	}
+}
+
+func (b *Bot) handleDelayReply(msg *tgbotapi.Message) {
+	if msg.ReplyToMessage == nil {
+		return
+	}
+	id := parseTaskIDFromText(msg.ReplyToMessage.Text)
+	if id == 0 {
+		return
+	}
+	dur, err := time.ParseDuration(strings.TrimSpace(msg.Text))
+	if err != nil || dur == 0 {
+		b.sendText(msg.Chat.ID, "Invalid duration. Examples: 5m, 1h, 2h30m, 72h")
+		return
+	}
+	until := time.Now().UTC().Add(dur).Format("2006-01-02 15:04:05")
+	if err := delayTask(b.db, id, msg.Chat.ID, until); err != nil {
+		b.sendText(msg.Chat.ID, fmt.Sprintf("Error: %v", err))
+		return
+	}
+	b.rm.StopReminder(id)
+	b.sendText(msg.Chat.ID, fmt.Sprintf("Task #%d delayed for %s.", id, dur))
 }
 
 // --- helpers ---
@@ -271,7 +326,7 @@ func (b *Bot) sendReminder(chatID int64, taskID int64, title, dueAt string) (int
 	keyboard := tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
 			tgbotapi.NewInlineKeyboardButtonData("✓ Done", fmt.Sprintf("done:%d", taskID)),
-			tgbotapi.NewInlineKeyboardButtonData("⏰ 5 min", fmt.Sprintf("delay:%d", taskID)),
+			tgbotapi.NewInlineKeyboardButtonData("⏰ Delay", fmt.Sprintf("delay_prompt:%d", taskID)),
 		),
 	)
 	msg := tgbotapi.NewMessage(chatID, text)
