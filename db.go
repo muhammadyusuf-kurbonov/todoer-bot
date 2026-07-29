@@ -29,6 +29,7 @@ func initDB(path string) (*sql.DB, error) {
 		status      TEXT NOT NULL DEFAULT 'pending'
 					CHECK(status IN ('pending', 'delayed', 'done')),
 		delay_until TEXT,
+		delay_count INTEGER NOT NULL DEFAULT 0,
 		created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 	);
 	CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(status, due_at);`
