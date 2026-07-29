@@ -257,8 +257,6 @@ func (b *Bot) handleCallback(query *tgbotapi.CallbackQuery) {
 		b.deleteMessage(query.Message.Chat.ID, query.Message.MessageID)
 
 	case "delay_prompt":
-		b.rm.StopReminder(taskID)
-		// Temporarily delay the task so the reminder loop stops re-sending
 		tempUntil := time.Now().UTC().Add(1 * time.Minute).Format("2006-01-02 15:04:05")
 		delayTask(b.db, taskID, query.Message.Chat.ID, tempUntil)
 
