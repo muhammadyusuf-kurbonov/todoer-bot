@@ -321,8 +321,12 @@ func (b *Bot) sendText(chatID int64, text string) {
 	}
 }
 
-func (b *Bot) sendReminder(chatID int64, taskID int64, title, dueAt string) (int, error) {
-	text := fmt.Sprintf("⏰ #%d %s (due %s)", taskID, title, overdueSince(dueAt))
+func (b *Bot) sendReminder(chatID int64, taskID int64, title string, dueAt string, delayCount int) (int, error) {
+	suffix := ""
+	if delayCount > 0 {
+		suffix = fmt.Sprintf(" (delayed %d times)", delayCount)
+	}
+	text := fmt.Sprintf("⏰ #%d %s%s", taskID, title, suffix)
 	keyboard := tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
 			tgbotapi.NewInlineKeyboardButtonData("✓ Done", fmt.Sprintf("done:%d", taskID)),

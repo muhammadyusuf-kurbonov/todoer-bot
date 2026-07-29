@@ -9,9 +9,10 @@ type Task struct {
 	ID         int64   `json:"id"`
 	ChatID     int64   `json:"chat_id"`
 	Title      string  `json:"title"`
-	DueAt      string  `json:"due_at"`      // "2006-01-02 15:04:05"
+	DueAt      string  `json:"due_at"`       // "2006-01-02 15:04:05"
 	Status     string  `json:"status"`       // pending | delayed | done
-	DelayUntil *string `json:"delay_until"` // nullable
+	DelayUntil *string `json:"delay_until"`  // nullable
+	DelayCount int     `json:"delay_count"`
 	CreatedAt  string  `json:"created_at"`
 }
 
