@@ -102,7 +102,7 @@ func (b *Bot) handleList(msg *tgbotapi.Message) {
 
 	var sb strings.Builder
 	sb.WriteString("📋 Your tasks:\n")
-	for i, t := range tasks {
+	for _, t := range tasks {
 		status := ""
 		if t.Status == "delayed" && t.DelayUntil != nil {
 			status = fmt.Sprintf(" ⏳ (back in %s)", formatFutureTime(*t.DelayUntil))
