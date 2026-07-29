@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -34,6 +35,28 @@ func initDB(path string) (*sql.DB, error) {
 
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("create schema: %w", err)
+	}
+
+	// migration: add delay_count column for existing databases
+	rows, err := db.Query("PRAGMA table_info(tasks)")
+	if err == nil {
+		hasCol := false
+		for rows.Next() {
+			var cid int
+			var name, colType string
+			var notNull, pk int
+			var defaultVal *string
+			if err := rows.Scan(&cid, &name, &colType, &notNull, &defaultVal, &pk); err == nil && name == "delay_count" {
+				hasCol = true
+				break
+			}
+		}
+		rows.Close()
+		if !hasCol {
+			if _, err := db.Exec("ALTER TABLE tasks ADD COLUMN delay_count INTEGER NOT NULL DEFAULT 0"); err != nil {
+				log.Printf("migration warning: could not add delay_count: %v", err)
+			}
+		}
 	}
 
 	return db, nil
