@@ -104,8 +104,8 @@ func (b *Bot) handleList(msg *tgbotapi.Message) {
 	sb.WriteString("📋 Your tasks:\n")
 	for i, t := range tasks {
 		status := ""
-		if t.Status == "delayed" {
-			status = " ⏳ (snoozed)"
+		if t.Status == "delayed" && t.DelayUntil != nil {
+			status = fmt.Sprintf(" ⏳ (back in %s)", formatFutureTime(*t.DelayUntil))
 		} else if t.DueAt <= time.Now().UTC().Format("2006-01-02 15:04:05") {
 			status = fmt.Sprintf(" 🔴 (overdue %s)", overdueSince(t.DueAt))
 		} else {
